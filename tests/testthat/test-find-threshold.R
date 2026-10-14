@@ -196,17 +196,9 @@ test_that("measrdcm method works", {
   skip_if_not_installed("measr")
   skip_if_not_installed("dcmdata")
 
-  model_spec <- measr::dcm_specify(
-    qmatrix = dcmdata::pie_ft_qmatrix,
-    identifier = "task"
-  )
-  measr_model <- measr::dcm_estimate(
-    dcm_spec = model_spec,
-    data = dcmdata::pie_ft_data,
-    identifier = "student",
-    method = "optim",
-    seed = 63277
-  )
+  # fitting requires compiling Stan code, so use a saved model (see
+  # `fixtures/make-fixtures.R`)
+  measr_model <- readRDS(test_path("fixtures", "measr-pie-ft.rds"))
 
   # defaults -------------------------------------------------------------------
   thld <- find_threshold(measr_model, samples = 100)
