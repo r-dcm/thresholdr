@@ -45,35 +45,16 @@ jobs:
           extra-packages: any::rcmdcheck, r-dcm/dcmstan
           needs: check
 
-      # TEMPORARY: diagnose why the Quarto vignette cannot find thresholdr on
-      # Windows. Quarto passes QUARTO_KNITR_RSCRIPT_ARGS to the Rscript it
-      # starts; with `-e`, that Rscript prints the library setup it sees
-      # (instead of rendering). Remove once the Windows build is fixed.
-      - name: Debug R session used by Quarto (Windows)
+      # rcmdcheck runs R CMD build through callr, which points R_PROFILE and
+      # R_PROFILE_USER at profiles that reset `.libPaths()`. These are inherited
+      # by the R session Quarto starts to render the vignette. On Windows, this
+      # drops the temporary library where R CMD build installs thresholdr, so
+      # the vignette cannot load it. Quarto passes QUARTO_KNITR_RSCRIPT_ARGS to
+      # that Rscript, so skip the profiles there.
+      - name: Skip callr profiles when Quarto renders vignettes (Windows)
         if: runner.os == 'Windows'
-        shell: Rscript {0}
-        run: |
-          exprs <- c(
-            "message('[debug] .libPaths()')",
-            "message(toString(.libPaths()))",
-            "message('[debug] R_LIBS / R_LIBS_USER / R_LIBS_SITE')",
-            "message(Sys.getenv('R_LIBS'))",
-            "message(Sys.getenv('R_LIBS_USER'))",
-            "message(Sys.getenv('R_LIBS_SITE'))",
-            "message('[debug] R_BUILD_TEMPLIB and its contents')",
-            "message(Sys.getenv('R_BUILD_TEMPLIB'))",
-            "message(toString(dir(Sys.getenv('R_BUILD_TEMPLIB'))))",
-            "message('[debug] R_ENVIRON file')",
-            "try(message(toString(readLines(Sys.getenv('R_ENVIRON')))))",
-            "message('[debug] R_ENVIRON_USER file')",
-            "try(message(toString(readLines(Sys.getenv('R_ENVIRON_USER')))))"
-          )
-          stopifnot(!any(grepl(",", exprs, fixed = TRUE)))
-          cat(
-            "QUARTO_KNITR_RSCRIPT_ARGS=",
-            paste(paste0("-e,", exprs), collapse = ","), "\n",
-            sep = "", file = Sys.getenv("GITHUB_ENV"), append = TRUE
-          )
+        shell: bash
+        run: echo "QUARTO_KNITR_RSCRIPT_ARGS=--no-site-file,--no-init-file" >> "$GITHUB_ENV"
 
       - uses: r-lib/actions/check-r-package@v2
         with:
