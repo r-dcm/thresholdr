@@ -45,6 +45,33 @@ jobs:
           extra-packages: any::rcmdcheck, r-dcm/dcmstan
           needs: check
 
+      # TEMPORARY: diagnose why the Quarto vignette cannot find thresholdr on
+      # Windows. Remove once the Windows build is fixed.
+      - name: Debug R session used by Quarto (Windows)
+        if: runner.os == 'Windows'
+        shell: Rscript {0}
+        run: |
+          prof <- file.path(Sys.getenv("RUNNER_TEMP"), "debug-rprofile.R")
+          writeLines(c(
+            'if (nzchar(Sys.getenv("R_BUILD_TEMPLIB")) ||',
+            '    any(grepl("rmd", commandArgs(), fixed = TRUE))) {',
+            '  cat(',
+            '    "[debug] R.home(): ", R.home(), "\\n",',
+            '    "[debug] R_HOME: ", Sys.getenv("R_HOME"), "\\n",',
+            '    "[debug] R_LIBS: ", Sys.getenv("R_LIBS"), "\\n",',
+            '    "[debug] R_BUILD_TEMPLIB: ", Sys.getenv("R_BUILD_TEMPLIB"), "\\n",',
+            '    "[debug] .libPaths(): ", paste(.libPaths(), collapse = "; "), "\\n",',
+            '    "[debug] commandArgs(): ", paste(commandArgs(), collapse = " "), "\\n",',
+            '    sep = "", file = stderr()',
+            '  )',
+            '}'
+          ), prof)
+          cat(
+            "R_PROFILE_USER=", normalizePath(prof, winslash = "/"), "\n",
+            "QUARTO_LOG_LEVEL=DEBUG\n",
+            sep = "", file = Sys.getenv("GITHUB_ENV"), append = TRUE
+          )
+
       - uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true
