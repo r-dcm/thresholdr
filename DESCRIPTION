@@ -35,7 +35,7 @@ Imports:
     probably,
     purrr,
     rlang,
-    S7,
+    S7 (>= 1.0.0),
     tibble,
     tidyr,
     yardstick
@@ -54,8 +54,6 @@ Suggests:
     withr
 VignetteBuilder:
     quarto
-Remotes:
-    RConsortium/S7
 Config/Needs/documentation: openpharma/roxylint
 Config/Needs/website: r-dcm/rdcmtemplate
 Config/roxygen2/version: 8.1.1
