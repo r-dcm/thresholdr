@@ -16,70 +16,103 @@ remotes::install_github("r-dcm/thresholdr")
 
 ## Example usage
 
-There the true classifications are known, we can determine the optimal
-threshold using a supported method, such as Youden’s J statistic. For
-example, using simulated data where the true attribute classifications
-are known, we can calculate the optimal probability classification
-threshold using
-[`calc_youden()`](https://thresholdr.r-dcm.org/reference/calc_youden.md):
+When the true classifications are known, we can calculate the optimal
+threshold directly using a supported method, such as Youden’s J
+statistic. For example, `dcm_probs` contains estimated probabilities of
+proficiency from a simulated diagnostic classification model, along with
+the true classifications:
 
 ``` r
 
 library(thresholdr)
 
-calc_youden(estimates = dcm_probs$att1$estimate,
-            truth = dcm_probs$att1$truth)
+calc_youden(estimates = dcm_probs$att1$estimate, truth = dcm_probs$att1$truth)
 #> [1] 0.3170266
 ```
 
-However, in practice the true attribute classifications are unknown. In
-this scenario, we can estimate what the optimal threshold should be
-using, for example, resampling:
+In practice, however, the true classifications are unknown. Instead, we
+can estimate the optimal threshold from the probabilities alone, for
+example by resampling, and compare it to the traditional threshold of
+0.5:
 
 ``` r
 
-optimal_resample(estimates = dcm_probs$att1$estimate, optimal_method = "youden")
-#> # A tibble: 1 × 4
-#>   .threshold  sensitivity   specificity      j_index
-#>        <dbl>   <rvar[1d]>    <rvar[1d]>   <rvar[1d]>
-#> 1      0.381  0.89 ± 0.02  0.91 ± 0.012  0.8 ± 0.025
+set.seed(1213)
+optimal_resample(
+  estimates = dcm_probs$att1$estimate,
+  optimal_method = "youden",
+  comp_thresholds = 0.5
+)
+#> # A tibble: 2 × 5
+#>   threshold   sensitivity   specificity       j_index        distance
+#>       <dbl>    <rvar[1d]>    <rvar[1d]>    <rvar[1d]>      <rvar[1d]>
+#> 1     0.371  0.89 ± 0.020  0.91 ± 0.012  0.80 ± 0.025  0.021 ± 0.0053
+#> 2     0.5    0.86 ± 0.021  0.94 ± 0.011  0.79 ± 0.026  0.025 ± 0.0067
 ```
 
-This results in a threshold that is similar, although slightly higher,
-than what we know the true optimal threshold should be. We can also
-visualize our estimate on an ROC curve. Here again we see that our
-estimated optimal threshold from the resamples are very close to the
-true value.
-
-![](reference/figures/README-unnamed-chunk-3-1.png)
+To estimate thresholds for every attribute in a model fitted with
+[measr](https://measr.r-dcm.org),
+[GDINA](https://github.com/Wenchao-Ma/GDINA), or
+[CDM](https://github.com/alexanderrobitzsch/CDM), use
+[`find_threshold()`](https://thresholdr.r-dcm.org/reference/find_threshold.md).
+For a complete walk-through, see the
+[`vignette("thresholdr")`](https://thresholdr.r-dcm.org/articles/thresholdr.md)
+article.
 
 # Package index
 
-## All functions
+- [`find_threshold()`](https://thresholdr.r-dcm.org/reference/find_threshold.md)
+  : Find the optimal probability classification threshold
 
-- [`shapes_to_muphi()`](https://thresholdr.r-dcm.org/reference/beta-conversion.md)
-  [`muphi_to_shapes()`](https://thresholdr.r-dcm.org/reference/beta-conversion.md)
-  : Convert between parametrizations of the Beta distribution
+## Approximation methods
+
+- [`optimal_resample()`](https://thresholdr.r-dcm.org/reference/optimal_resample.md)
+  : Use resampling to estimate an optimal probability threshold
+- [`optimal_iterate()`](https://thresholdr.r-dcm.org/reference/optimal_iterate.md)
+  : Use iteration to estimate an optimal probability threshold
+
+## Optimal cut-point methods
+
 - [`calc_cz()`](https://thresholdr.r-dcm.org/reference/calc_cz.md) :
   Concordance probability method
 - [`calc_gmean()`](https://thresholdr.r-dcm.org/reference/calc_gmean.md)
   : G-mean method
+- [`calc_iu()`](https://thresholdr.r-dcm.org/reference/calc_iu.md) :
+  Index of union method
+- [`calc_minp()`](https://thresholdr.r-dcm.org/reference/calc_minp.md) :
+  Minimum p-value method
 - [`calc_topleft()`](https://thresholdr.r-dcm.org/reference/calc_topleft.md)
   : Top-left statistic
 - [`calc_youden()`](https://thresholdr.r-dcm.org/reference/calc_youden.md)
   : Youden's J statistic
-- [`create_roc()`](https://thresholdr.r-dcm.org/reference/create_roc.md)
-  : Calculate a receiver operating characteristic curve
-- [`dcm_probs`](https://thresholdr.r-dcm.org/reference/dcm_probs.md) :
-  Example probabilities from a diagnostic classification model
+
+## Miscellaneous helpers
+
 - [`generate_truth()`](https://thresholdr.r-dcm.org/reference/generate_truth.md)
   [`generate_beta_wt_truth()`](https://thresholdr.r-dcm.org/reference/generate_truth.md)
   [`generate_distance_wt_truth()`](https://thresholdr.r-dcm.org/reference/generate_truth.md)
+  [`generate_logodds_wt_truth()`](https://thresholdr.r-dcm.org/reference/generate_truth.md)
   : Generate binary values from a vector of probabilities
-- [`optimal_iterate()`](https://thresholdr.r-dcm.org/reference/optimal_iterate.md)
-  : Use iteration to estimate an optimal probability threshold
-- [`optimal_resample()`](https://thresholdr.r-dcm.org/reference/optimal_resample.md)
-  : Use resampling to estimate an optimal probability threshold
 - [`rbern()`](https://thresholdr.r-dcm.org/reference/rbern.md) : Random
   Bernoulli draws
+- [`shapes_to_muphi()`](https://thresholdr.r-dcm.org/reference/beta-conversion.md)
+  [`muphi_to_shapes()`](https://thresholdr.r-dcm.org/reference/beta-conversion.md)
+  : Convert between parametrizations of the Beta distribution
+- [`create_roc()`](https://thresholdr.r-dcm.org/reference/create_roc.md)
+  : Calculate a receiver operating characteristic curve
 
+## Example data
+
+- [`dcm_probs`](https://thresholdr.r-dcm.org/reference/dcm_probs.md) :
+  Example probabilities from a diagnostic classification model
+
+# Articles
+
+### All vignettes
+
+- [Introduction to
+  thresholdr](https://thresholdr.r-dcm.org/articles/thresholdr.md):
+
+  An overview of thresholdr: why the conventional 0.5 classification
+  threshold may not be optimal, and how to estimate a better one from a
+  diagnostic classification model.

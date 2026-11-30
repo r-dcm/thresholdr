@@ -25,7 +25,7 @@ optimal_resample(
 - optimal_method:
 
   The method for estimating the optimal threshold. One of "youden",
-  "topleft", "cz", "gmean".
+  "topleft", "cz", "gmean", "iu", "minp".
 
 - samples:
 
@@ -63,9 +63,12 @@ optimal_resample(
 ## Value
 
 A [tibble](https://tibble.tidyverse.org/reference/tibble-package.html)
-with 1 row per threshold. The columns are:
+with 1 row per threshold. The first row is the averaged optimal
+threshold, followed by any `comp_thresholds` in the order they were
+specified. The columns are:
 
-- `.threshold`: The averaged optimal threshold.
+- `threshold`: The averaged optimal threshold and any specified
+  `comp_thresholds`.
 
 - If `weight_by` was specified, an
   [rvar](https://mc-stan.org/posterior/reference/rvar.html) containing
@@ -120,7 +123,7 @@ Other threshold approximation methods:
 est <- runif(100)
 optimal_resample(estimates = est, optimal_method = "youden", samples = 200)
 #> # A tibble: 1 × 5
-#>   .threshold   sensitivity   specificity      j_index      distance
-#>        <dbl>    <rvar[1d]>    <rvar[1d]>   <rvar[1d]>    <rvar[1d]>
-#> 1      0.541  0.76 ± 0.046  0.76 ± 0.052  0.53 ± 0.09  0.12 ± 0.044
+#>   threshold   sensitivity   specificity       j_index      distance
+#>       <dbl>    <rvar[1d]>    <rvar[1d]>    <rvar[1d]>    <rvar[1d]>
+#> 1     0.514  0.71 ± 0.045  0.78 ± 0.047  0.49 ± 0.084  0.14 ± 0.045
 ```

@@ -21,12 +21,12 @@ Source:
 
 Thompson W, Pedroza J (2026). *thresholdr: Estimate Optimal Probability
 Classification Thresholds for Diagnostic Models*. R package version
-0.0.0.9000, <https://thresholdr.measr.info>.
+0.0.0.9000, <https://thresholdr.r-dcm.org>.
 
     @Manual{,
       title = {thresholdr: Estimate Optimal Probability Classification Thresholds for Diagnostic Models},
       author = {W. Jake Thompson and Jonathan A. Pedroza},
       year = {2026},
       note = {R package version 0.0.0.9000},
-      url = {https://thresholdr.measr.info},
+      url = {https://thresholdr.r-dcm.org},
     }

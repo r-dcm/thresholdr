@@ -27,11 +27,11 @@ A numeric scalar representing the optimal probability threshold.
 
 ## Details
 
-Youden's J statistic (Youden, 1950) is defined as `sensitivty` +
+Youden's J statistic (Youden, 1950) is defined as `sensitivity` +
 `specificity` - 1. As such, the value of the J-index ranges from \[0,
-1\], and is 1 when there are no false positive and no false negatives
-(i.e., sensitivity and specificity). The J-index is calculated for each
-possible threshold defined by the ROC curve (e.g.,
+1\], and is 1 when there are no false positives and no false negatives
+(i.e., perfect sensitivity and specificity). The J-index is calculated
+for each possible threshold defined by the ROC curve (e.g.,
 [`create_roc()`](https://thresholdr.r-dcm.org/reference/create_roc.md)).
 The optimality criterion is then defined as:
 
@@ -48,20 +48,28 @@ Youden, W. J. (1950). Index for rating diagnostic tests. *Cancer, 3*(1),
 Other optimal threshold methods:
 [`calc_cz()`](https://thresholdr.r-dcm.org/reference/calc_cz.md),
 [`calc_gmean()`](https://thresholdr.r-dcm.org/reference/calc_gmean.md),
+[`calc_iu()`](https://thresholdr.r-dcm.org/reference/calc_iu.md),
+[`calc_minp()`](https://thresholdr.r-dcm.org/reference/calc_minp.md),
 [`calc_topleft()`](https://thresholdr.r-dcm.org/reference/calc_topleft.md)
 
 ## Examples
 
 ``` r
-calc_youden(estimates = dcm_probs$att1$estimate,
-            truth = dcm_probs$att1$truth)
+calc_youden(
+  estimates = dcm_probs$att1$estimate,
+  truth = dcm_probs$att1$truth
+)
 #> [1] 0.3170266
 
-calc_youden(estimates = dcm_probs$att2$estimate,
-            truth = dcm_probs$att2$truth)
+calc_youden(
+  estimates = dcm_probs$att2$estimate,
+  truth = dcm_probs$att2$truth
+)
 #> [1] 0.6789389
 
-calc_youden(estimates = dcm_probs$att3$estimate,
-            truth = dcm_probs$att3$truth)
+calc_youden(
+  estimates = dcm_probs$att3$estimate,
+  truth = dcm_probs$att3$truth
+)
 #> [1] 0.3722605
 ```

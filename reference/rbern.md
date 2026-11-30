@@ -39,5 +39,5 @@ standard distributions, including
 ``` r
 # Generate random Bernoulli variables
 rbern(n = 10, prob = 0.5)
-#>  [1] 1 0 0 0 0 0 1 0 1 1
+#>  [1] 0 1 1 1 0 0 1 0 0 1
 ```

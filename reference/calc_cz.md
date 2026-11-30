@@ -48,21 +48,29 @@ Liu, X. (2012). Classification accuracy and cut point selection.
 
 Other optimal threshold methods:
 [`calc_gmean()`](https://thresholdr.r-dcm.org/reference/calc_gmean.md),
+[`calc_iu()`](https://thresholdr.r-dcm.org/reference/calc_iu.md),
+[`calc_minp()`](https://thresholdr.r-dcm.org/reference/calc_minp.md),
 [`calc_topleft()`](https://thresholdr.r-dcm.org/reference/calc_topleft.md),
 [`calc_youden()`](https://thresholdr.r-dcm.org/reference/calc_youden.md)
 
 ## Examples
 
 ``` r
-calc_cz(estimates = dcm_probs$att1$estimate,
-            truth = dcm_probs$att1$truth)
+calc_cz(
+  estimates = dcm_probs$att1$estimate,
+  truth = dcm_probs$att1$truth
+)
 #> [1] 0.3170266
 
-calc_cz(estimates = dcm_probs$att2$estimate,
-            truth = dcm_probs$att2$truth)
+calc_cz(
+  estimates = dcm_probs$att2$estimate,
+  truth = dcm_probs$att2$truth
+)
 #> [1] 0.4363361
 
-calc_cz(estimates = dcm_probs$att3$estimate,
-            truth = dcm_probs$att3$truth)
+calc_cz(
+  estimates = dcm_probs$att3$estimate,
+  truth = dcm_probs$att3$truth
+)
 #> [1] 0.3722605
 ```

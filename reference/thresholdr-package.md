@@ -7,14 +7,18 @@ assessed skills (Bradshaw, 2016
 ). Often, results based on these models are reported as classifications,
 using 0.5 as the probability threshold for classification (Bradshaw &
 Levy, 2019 [doi:10.1111/emip.12247](https://doi.org/10.1111/emip.12247)
-). Instead, we can use resampling methods to estimate a different
-classification threshold that optimizes sensitivity and specificity.
+). Instead, this package estimates an optimal classification threshold
+for each skill, even when respondents' true classifications are unknown.
+Thresholds can be approximated by resampling plausible classifications
+or by iterating toward a self-consistent threshold, and optimized using
+a range of criteria derived from the receiver operating characteristic
+curve.
 
 ## See also
 
 Useful links:
 
-- <https://thresholdr.measr.info>
+- <https://thresholdr.r-dcm.org>
 
 - <https://github.com/r-dcm/thresholdr>
 
