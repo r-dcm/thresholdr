@@ -38,11 +38,23 @@ jobs:
         with:
           r-version: ${{ matrix.config.r }}
           http-user-agent: ${{ matrix.config.http-user-agent }}
+          extra-repositories: https://stan-dev.r-universe.dev
 
       - uses: r-lib/actions/setup-r-dependencies@v2
         with:
-          extra-packages: any::rcmdcheck
+          extra-packages: any::rcmdcheck, r-dcm/dcmstan
           needs: check
+
+      # rcmdcheck runs R CMD build through callr, which points R_PROFILE and
+      # R_PROFILE_USER at profiles that reset `.libPaths()`. These are inherited
+      # by the R session Quarto starts to render the vignette. On Windows, this
+      # drops the temporary library where R CMD build installs thresholdr, so
+      # the vignette cannot load it. Quarto passes QUARTO_KNITR_RSCRIPT_ARGS to
+      # that Rscript, so skip the profiles there.
+      - name: Skip callr profiles when Quarto renders vignettes (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "QUARTO_KNITR_RSCRIPT_ARGS=--no-site-file,--no-init-file" >> "$GITHUB_ENV"
 
       - uses: r-lib/actions/check-r-package@v2
         with:
