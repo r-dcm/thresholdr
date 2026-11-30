@@ -43,6 +43,26 @@ test_that("attribute probabilities can be extracted from CDM models", {
   )
 })
 
+test_that("CDM probabilities are bounded to [0, 1]", {
+  skip_if_not_installed("CDM")
+
+  q_matrix <- CDM::sim.qmatrix
+  colnames(q_matrix) <- c("add", "sub", "mult")
+  din_model <- CDM::din(CDM::sim.dina, q.matrix = q_matrix, progress = FALSE)
+
+  # mimic floating point error seen with some builds of CDM
+  din_model$pattern$post.attr1[1] <- -1e-17
+  din_model$pattern$post.attr2[1] <- 1 + 1e-15
+
+  probs <- cdm_attribute_probs(din_model)
+  expect_true(all(probs >= 0 & probs <= 1))
+  expect_identical(unname(probs[1, "add"]), 0)
+  expect_identical(unname(probs[1, "sub"]), 1)
+
+  thld <- find_threshold(din_model, samples = 20)
+  expect_equal(thld$attribute, c("add", "sub", "mult"))
+})
+
 test_that("attribute thresholds are combined", {
   est <- list(
     att1 = dcm_probs$att1$estimate,

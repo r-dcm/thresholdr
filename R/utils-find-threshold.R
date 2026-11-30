@@ -7,7 +7,8 @@
 #' @return A matrix with one row per respondent and one column per attribute,
 #'   containing the marginal probability that each respondent has mastered each
 #'   attribute. Columns are named using the column names of the Q-matrix (or
-#'   `theta.k` for [CDM::gdm()] models).
+#'   `theta.k` for [CDM::gdm()] models). Probabilities are bounded to
+#'   \[0, 1\].
 #' @noRd
 cdm_attribute_probs <- function(x, call = rlang::caller_env()) {
   if (inherits(x, "gdm")) {
@@ -48,6 +49,10 @@ cdm_attribute_probs <- function(x, call = rlang::caller_env()) {
 
   colnames(probs) <- att_names
   rownames(probs) <- NULL
+
+  # floating point error can put probabilities just outside [0, 1] (e.g.,
+  # -1e-17), depending on how CDM was compiled
+  probs[] <- pmin(pmax(probs, 0), 1)
   probs
 }
 
