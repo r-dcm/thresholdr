@@ -62,3 +62,15 @@
       x Skills without two levels: F1 (3 levels), F2 (3 levels), and F3 (3 levels).
       i Estimate the model with `theta.k = c(0, 1)`.
 
+# infeasibility errors identify the attribute
+
+    Code
+      find_threshold(probs, samples = 5, constraints = constrain(ppv >= 1,
+      sensitivity >= 0.99))
+    Condition
+      Error in `find_threshold()`:
+      ! Can't find a threshold for attribute "addition".
+      Caused by error in `optimal_resample()`:
+      ! No threshold satisfied the constraints in any sample.
+      i Try less strict constraints.
+

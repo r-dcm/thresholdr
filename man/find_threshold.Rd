@@ -16,7 +16,8 @@ find_threshold(
 probabilities with one column per attribute, or an estimated model object.}
 
 \item{...}{Additional arguments passed to the approximation function defined
-by \code{approx_method}.}
+by \code{approx_method} (e.g., \code{constraints = constrain(ppv >= .8)} to require a
+minimum positive predictive value; see \code{\link[=constrain]{constrain()}}).}
 
 \item{approx_method}{The approximation method to use. One of \code{"resample"},
 which will use \code{\link[=optimal_resample]{optimal_resample()}} or \code{"iterate"}, which will use
@@ -38,6 +39,11 @@ When \code{approx_method = "iterate"}, the returned object also has the
 attributes: \code{"converged"} is \code{TRUE} only if all attributes converged, and
 \code{"diagnostics"} includes an additional \code{attribute} column identifying the
 attribute for each row.
+
+When \code{constraints} are specified, the returned object also has the
+\code{"feasible"} attribute described in \code{\link[=optimal_resample]{optimal_resample()}} and
+\code{\link[=optimal_iterate]{optimal_iterate()}}. For multiple attributes, this is a named vector with
+one value per attribute.
 }
 \description{
 \code{find_threshold()} is an S7 generic that finds the optimal probability
@@ -67,4 +73,14 @@ dichotomous (e.g., \code{theta.k = c(0, 1)}).
 \item \code{mcdina}: Models estimated with \code{\link[CDM:mcdina]{CDM::mcdina()}}.
 }
 }
+}
+\examples{
+probs <- data.frame(
+  att1 = dcm_probs$att1$estimate,
+  att2 = dcm_probs$att2$estimate
+)
+find_threshold(probs, samples = 100)
+
+# only consider thresholds with a false positive rate below .1
+find_threshold(probs, samples = 100, constraints = constrain(fpr < .1))
 }

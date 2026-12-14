@@ -26,7 +26,8 @@
 #' @param x A numeric vector of probabilities, a data frame or matrix of
 #'   probabilities with one column per attribute, or an estimated model object.
 #' @param ... Additional arguments passed to the approximation function defined
-#'   by `approx_method`.
+#'   by `approx_method` (e.g., `constraints = constrain(ppv >= .8)` to require a
+#'   minimum positive predictive value; see [constrain()]).
 #' @param approx_method The approximation method to use. One of `"resample"`,
 #'   which will use [optimal_resample()] or `"iterate"`, which will use
 #'   [optimal_iterate()].
@@ -42,7 +43,21 @@
 #'   attributes: `"converged"` is `TRUE` only if all attributes converged, and
 #'   `"diagnostics"` includes an additional `attribute` column identifying the
 #'   attribute for each row.
+#'
+#'   When `constraints` are specified, the returned object also has the
+#'   `"feasible"` attribute described in [optimal_resample()] and
+#'   [optimal_iterate()]. For multiple attributes, this is a named vector with
+#'   one value per attribute.
 #' @export
+#' @examples
+#' probs <- data.frame(
+#'   att1 = dcm_probs$att1$estimate,
+#'   att2 = dcm_probs$att2$estimate
+#' )
+#' find_threshold(probs, samples = 100)
+#'
+#' # only consider thresholds with a false positive rate below .1
+#' find_threshold(probs, samples = 100, constraints = constrain(fpr < .1))
 find_threshold <- new_generic(
   "find_threshold",
   "x",

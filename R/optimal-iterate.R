@@ -72,6 +72,29 @@
 #' retained iterations for each of the thresholds. To change the metrics that
 #' are provided by default, specify new `metrics`.
 #'
+#' ## Constraints
+#'
+#' When `constraints` are specified, they are applied separately at each
+#' iteration. That is, for each set of generated "true" values, only thresholds
+#' that satisfy every constraint are considered, and the optimal threshold is
+#' chosen from among them using the specified `optimal_method`. If no threshold
+#' satisfies the constraints at an iteration, the threshold from the previous
+#' iteration (or the initial threshold) is carried forward so that the chain
+#' can continue. Retained iterations without a feasible threshold are excluded
+#' when averaging the optimal threshold, and a warning is issued. An error is
+#' returned if no threshold satisfies the constraints in any retained
+#' iteration. Convergence diagnostics are calculated on the threshold values
+#' that were used at each iteration, including any that were carried forward.
+#'
+#' Because the final threshold is an average across iterations, it is not
+#' guaranteed to satisfy the constraints at every iteration. Therefore, the
+#' returned object includes a `constraints_met` column, which contains the
+#' distribution of whether every constraint was met (`1`) or not (`0`) across
+#' all retained iterations. The mean of `constraints_met` is the proportion of
+#' iterations in which the threshold satisfies the constraints. Each
+#' constrained metric is also added to the performance metrics, if it is not
+#' already included in `metrics`.
+#'
 #' @return A [tibble][tibble::tibble-package] with 1 row per threshold. The
 #' first row is the optimal threshold, followed by any `comp_thresholds` in the
 #' order they were specified. The columns are:
@@ -81,7 +104,12 @@
 #'     retained iterations.
 #'   * A set of [rvar][posterior::rvar()] objects for each of the specified
 #'     performance metrics, containing the distributions across all retained
-#'     iterations (i.e., 1 column per specified metric).
+#'     iterations (i.e., 1 column per specified metric). If `constraints` were
+#'     specified, any constrained metrics not included in `metrics` are added
+#'     after the specified metrics.
+#'   * `constraints_met`: An [rvar][posterior::rvar()] containing whether
+#'     every constraint was met (`1`) or not (`0`) for each retained
+#'     iteration. Only included if `constraints` were specified.
 #'
 #' The returned object also has two attributes:
 #'   * `"converged"`: A logical indicating whether all monitored statistics
@@ -90,6 +118,10 @@
 #'     monitored statistic (`parameter`) and the \eqn{\hat{R}} (`rhat`), bulk
 #'     effective sample size (`ess_bulk`), tail effective sample size
 #'     (`ess_tail`), and whether the statistic converged (`converged`).
+#'
+#' If `constraints` were specified, the returned object also has a
+#' `"feasible"` attribute: The proportion of retained iterations in which at
+#' least one threshold satisfied the constraints.
 #' @export
 #' @family threshold approximation methods
 #' @concept rvar
@@ -103,6 +135,16 @@
 #'   chains = 2,
 #'   iter_burnin = 50,
 #'   iter_retain = 50
+#' )
+#'
+#' # require a false positive rate below .1
+#' optimal_iterate(
+#'   estimates = dcm_probs$att1$estimate,
+#'   optimal_method = "youden",
+#'   chains = 2,
+#'   iter_burnin = 50,
+#'   iter_retain = 50,
+#'   constraints = constrain(fpr < .1)
 #' )
 #'
 #' @references Vehtari, A., Gelman, A., Simpson, D., Carpenter, B., & Bürkner,
@@ -119,7 +161,8 @@ optimal_iterate <- function(
   iter_burnin = 100,
   iter_retain = 250,
   comp_thresholds = NULL,
-  metrics = NULL
+  metrics = NULL,
+  constraints = NULL
 ) {
   # check inputs -----
   check_double(estimates, min = 0, max = 1)
@@ -128,6 +171,7 @@ optimal_iterate <- function(
     weighting_method_choices()
   )
   optimal_method <- rlang::arg_match(optimal_method, optimal_method_choices())
+  check_constraints(constraints)
   converge_function <- if (is.null(additional_criterion)) {
     additional_criterion <- "identity"
     \(data, truth, ...) tibble::tibble(.estimate = 1)
@@ -156,6 +200,7 @@ optimal_iterate <- function(
         weight_function = weight_function,
         iter_burnin = iter_burnin,
         iter_retain = iter_retain,
+        constraints = constraints,
         ...
       )
     }
@@ -191,11 +236,16 @@ optimal_iterate <- function(
     purrr::list_rbind()
 
   # return results -----
-  eval_thresholds <- c(mean(chain$threshold), comp_thresholds)
+  check_feasible(chain$feasible, unit = "iteration")
+  eval_thresholds <- c(
+    mean(chain$threshold[chain$feasible]),
+    comp_thresholds
+  )
   results <- draw_performance(
     draws,
     thresholds = eval_thresholds,
-    metrics = metrics
+    metrics = metrics,
+    constraints = constraints
   ) |>
     dplyr::left_join(
       dplyr::select(chain, ".draw", "chain", "iteration", "conv"),
@@ -232,6 +282,9 @@ optimal_iterate <- function(
     dplyr::rename(threshold = ".threshold")
 
   # print diagnostics and return -----
+  if (!is.null(constraints)) {
+    attr(results, "feasible") <- mean(chain$feasible)
+  }
   attr(results, "diagnostics") <- chain_diagnostics
   if (!all(chain_diagnostics$converged)) {
     attr(results, "converged") <- FALSE
@@ -260,8 +313,10 @@ optimal_iterate <- function(
 #' @param weight_function The function used to generate weighted "true" values.
 #'
 #' @return A [tibble][tibble::tibble-package] with one row per retained
-#'   iteration, containing the generated "true" values (`truth`) and the
-#'   estimated optimal `threshold`.
+#'   iteration, containing the generated "true" values (`truth`), the
+#'   estimated optimal `threshold`, and whether a threshold satisfied the
+#'   `constraints` (`feasible`). When no threshold satisfies the constraints,
+#'   the previous threshold is carried forward.
 #' @noRd
 iterate_chain <- function(
   estimates,
@@ -271,18 +326,27 @@ iterate_chain <- function(
   weight_function,
   iter_burnin,
   iter_retain,
+  constraints = NULL,
   ...
 ) {
   iter_threshold <- init
 
   tru <- vector(mode = "list", length = iter_retain)
   thr <- vector(mode = "double", length = iter_retain)
+  fea <- vector(mode = "logical", length = iter_retain)
   for (i in seq_len(iter_burnin + iter_retain)) {
     iter_truth <- weight_function(estimates, threshold = iter_threshold, ...)
-    iter_threshold <- optimal_function(
+    new_threshold <- optimal_function(
       estimates = estimates,
-      truth = iter_truth
+      truth = iter_truth,
+      constraints = constraints
     )
+
+    # if no threshold satisfies the constraints, carry the last one forward
+    iter_feasible <- !is.na(new_threshold)
+    if (iter_feasible) {
+      iter_threshold <- new_threshold
+    }
 
     # burn-in iterations are discarded
     if (i <= iter_burnin) {
@@ -291,13 +355,15 @@ iterate_chain <- function(
 
     tru[[i - iter_burnin]] <- iter_truth
     thr[i - iter_burnin] <- iter_threshold
+    fea[i - iter_burnin] <- iter_feasible
   }
 
   tibble::tibble(
     chain = chain_id,
     iteration = seq_len(iter_retain),
     truth = tru,
-    threshold = thr
+    threshold = thr,
+    feasible = fea
   )
 }
 
