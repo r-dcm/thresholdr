@@ -175,3 +175,33 @@ check_prob_metric <- function(
 
   ys_obj
 }
+
+
+#' Check threshold constraints
+#'
+#' @param x The input value to be checked. Should be `NULL` or a
+#'   `thresholdr_constraints` object created by [constrain()].
+#' @param arg The argument name for the error message.
+#' @param call The call stack for the error message.
+#'
+#' @return Invisibly returns `x`. An error is returned with [cli::cli_abort()]
+#'   if `x` is not `NULL` or a `thresholdr_constraints` object.
+#' @noRd
+check_constraints <- function(
+  x,
+  arg = rlang::caller_arg(x),
+  call = rlang::caller_env()
+) {
+  if (is.null(x) || S7_inherits(x, thresholdr_constraints)) {
+    return(invisible(x))
+  }
+
+  cli::cli_abort(
+    c(
+      "{.arg {arg}} must be {.code NULL} or created by {.fn constrain}.",
+      x = "{.arg {arg}} is {.obj_type_friendly {x}}.",
+      i = "For example, {.code {arg} = constrain(ppv >= .8)}."
+    ),
+    call = call
+  )
+}

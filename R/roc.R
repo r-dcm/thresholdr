@@ -45,6 +45,9 @@ create_roc <- function(estimates, truth) {
 #' @return A list with elements:
 #'   * `.threshold`: The unique `estimates`, plus `-Inf` and `Inf`.
 #'   * `sensitivity` and `specificity`: Values at each threshold.
+#'   * `tp` and `fp`: The number of true and false positives at each threshold
+#'     when estimates greater than or equal to the threshold are classified as
+#'     `1`.
 #'   * `tp_gt` and `fp_gt`: The number of true and false positives at each
 #'     threshold when only estimates strictly greater than the threshold are
 #'     classified as `1`.
@@ -74,6 +77,8 @@ roc_table <- function(estimates, truth, call = rlang::caller_env()) {
     .threshold = thresholds,
     sensitivity = (n_pos - cum_pos[n_lt + 1]) / n_pos,
     specificity = 1 - ((n_neg - cum_neg[n_lt + 1]) / n_neg),
+    tp = n_pos - cum_pos[n_lt + 1],
+    fp = n_neg - cum_neg[n_lt + 1],
     tp_gt = n_pos - cum_pos[n_le + 1],
     fp_gt = n_neg - cum_neg[n_le + 1],
     n_pos = n_pos,
@@ -97,4 +102,26 @@ roc_table_auc <- function(roc) {
   dx <- roc$specificity[-1] - roc$specificity[-n]
   height <- (roc$sensitivity[-n] + roc$sensitivity[-1]) / 2
   sum(height * dx)
+}
+
+
+#' Determine which thresholds satisfy constraints
+#'
+#' @param roc A list returned by `roc_table()`.
+#' @param constraints A `thresholdr_constraints` object.
+#'
+#' @return A logical vector with one value per threshold in `roc$.threshold`.
+#'   A threshold is feasible only if it is finite, every constrained metric is
+#'   defined, and every constraint is met. The `-Inf` and `Inf` thresholds are
+#'   never feasible, because they classify all respondents as `1` or `0`.
+#' @noRd
+roc_feasible <- function(roc, constraints) {
+  is.finite(roc$.threshold) &
+    constraints_met(
+      tp = roc$tp,
+      fp = roc$fp,
+      n_pos = roc$n_pos,
+      n_neg = roc$n_neg,
+      constraints = constraints
+    )
 }
