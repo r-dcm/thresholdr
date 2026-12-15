@@ -141,7 +141,11 @@ optimal_resample <- function(
   thresholds <- vapply(
     truths,
     \(x) {
-      optimal_function(estimates = estimates, truth = x, constraints = constraints)
+      optimal_function(
+        estimates = estimates,
+        truth = x,
+        constraints = constraints
+      )
     },
     double(1)
   )

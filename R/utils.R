@@ -213,9 +213,11 @@ check_feasible <- function(feasible, unit, call = rlang::caller_env()) {
     pct <- sprintf("%.1f%%", 100 * n_bad / n_total)
     cli::cli_warn(
       c(
-        paste(
-          "No threshold satisfied the constraints in {n_bad} of {n_total}",
-          "{unit}s ({pct})."
+        paste0(
+          "No threshold satisfied the constraints in {n_bad} of {n_total} ",
+          "{unit}s (",
+          pct,
+          ")."
         ),
         i = paste(
           "These {unit}s were excluded when averaging the optimal threshold.",

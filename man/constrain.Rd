@@ -50,7 +50,7 @@ supported, using the yardstick metric names:\tabular{lll}{
    \code{ppv} \tab \eqn{TP / (TP + FP)} \tab [0, 1] \cr
    \code{precision} \tab \eqn{TP / (TP + FP)} \tab [0, 1] \cr
    \code{recall} \tab \eqn{TP / (TP + FN)} \tab [0, 1] \cr
-   \code{roc_dist} \tab Distance to the top-left corner of the ROC plot \tab [0, \eqn{\sqrt{2}}] \cr
+   \code{roc_dist} \tab Distance to the ROC top-left corner \tab [0, \eqn{\sqrt{2}}] \cr
    \code{sedi} \tab Symmetric extremal dependence index \tab [-1, 1] \cr
    \code{sensitivity} \tab \eqn{TP / (TP + FN)} \tab [0, 1] \cr
    \code{specificity} \tab \eqn{TN / (TN + FP)} \tab [0, 1] \cr

@@ -39,7 +39,7 @@
 #' | `ppv` | \eqn{TP / (TP + FP)} | \[0, 1\] |
 #' | `precision` | \eqn{TP / (TP + FP)} | \[0, 1\] |
 #' | `recall` | \eqn{TP / (TP + FN)} | \[0, 1\] |
-#' | `roc_dist` | Distance to the top-left corner of the ROC plot | \[0, \eqn{\sqrt{2}}\] |
+#' | `roc_dist` | Distance to the ROC top-left corner | \[0, \eqn{\sqrt{2}}\] |
 #' | `sedi` | Symmetric extremal dependence index | \[-1, 1\] |
 #' | `sensitivity` | \eqn{TP / (TP + FN)} | \[0, 1\] |
 #' | `specificity` | \eqn{TN / (TN + FP)} | \[0, 1\] |
@@ -285,9 +285,8 @@ method(format, thresholdr_constraints) <- function(x, ...) {
 }
 
 method(print, thresholdr_constraints) <- function(x, ...) {
-  n <- length(x@metric)
   cli::cat_line(cli::format_inline(
-    "<thresholdr_constraints> {n} constraint{?s}"
+    "<thresholdr_constraints> {length(x@metric)} constraint{?s}"
   ))
   cli::cat_line(paste0("* ", format(x)))
   invisible(x)

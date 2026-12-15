@@ -280,7 +280,7 @@ warn_attribute_infeasible <- function(feasible) {
     infeasible,
     \(att, prop) {
       pct <- sprintf("%.1f%%", 100 * (1 - prop))
-      cli::format_inline("{.val {att}}: {pct} of draws")
+      paste0(cli::format_inline("{.val {att}}"), ": ", pct, " of draws")
     }
   )
   # escape braces so cli does not re-interpolate the formatted details
