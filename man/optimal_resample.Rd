@@ -10,7 +10,8 @@ optimal_resample(
   samples = 1000,
   weight_by = NULL,
   comp_thresholds = NULL,
-  metrics = NULL
+  metrics = NULL,
+  constraints = NULL
 )
 }
 \arguments{
@@ -38,6 +39,11 @@ towards hard class predictions (e.g., \code{\link[yardstick:sensitivity]{yardsti
 \code{\link[yardstick:accuracy]{yardstick::accuracy()}}, \code{\link[yardstick:recall]{yardstick::recall()}}) and not class
 probabilities. A set of default metrics is used when \code{NULL} (see
 \code{\link[probably:threshold_perf]{probably::threshold_perf()}} for details).}
+
+\item{constraints}{Optional. Performance constraints created with
+\code{\link[=constrain]{constrain()}} that the optimal threshold must satisfy (e.g.,
+\code{constrain(ppv >= .8)}). If \code{NULL} (the default), the optimal threshold is
+not constrained. See details below.}
 }
 \value{
 A \link[tibble:tibble-package]{tibble} with 1 row per threshold. The
@@ -50,8 +56,17 @@ first row is the averaged optimal threshold, followed by any
 distribution of class probability metrics across all samples.
 \item A set of \link[posterior:rvar]{rvar} objects for each of the specified
 performance metrics, containing the distributions across all samples
-(i.e., 1 column per specified metric).
+(i.e., 1 column per specified metric). If \code{constraints} were
+specified, any constrained metrics not included in \code{metrics} are added
+after the specified metrics.
+\item \code{constraints_met}: An \link[posterior:rvar]{rvar} containing whether
+every constraint was met (\code{1}) or not (\code{0}) for each sample. Only
+included if \code{constraints} were specified.
 }
+
+If \code{constraints} were specified, the returned object also has a
+\code{"feasible"} attribute: The proportion of samples in which at least one
+threshold satisfied the constraints.
 }
 \description{
 Use resampling to estimate an optimal probability classification threshold
@@ -83,10 +98,38 @@ the optimal threshold and any specified in \code{comp_thresholds}) and the
 distribution of performance metrics across all resamples for each of the
 thresholds. To change the metrics that are provided by default, specify new
 \code{metrics}.
+\subsection{Constraints}{
+
+When \code{constraints} are specified, they are applied separately to each
+sample. That is, for each set of generated "true" values, only thresholds
+that satisfy every constraint are considered, and the optimal threshold is
+chosen from among them using the specified \code{optimal_method}. If no threshold
+satisfies the constraints for a sample, that sample is excluded when
+averaging the optimal threshold, and a warning is issued. An error is
+returned if no threshold satisfies the constraints in any sample.
+
+Because the final threshold is an average across samples, it is not
+guaranteed to satisfy the constraints in every sample. Therefore, the
+returned object includes a \code{constraints_met} column, which contains the
+distribution of whether every constraint was met (\code{1}) or not (\code{0}) across
+all samples (including any samples excluded from the average). The mean of
+\code{constraints_met} is the proportion of samples in which the threshold
+satisfies the constraints. Each constrained metric is also added to the
+performance metrics, if it is not already included in \code{metrics}.
+}
 }
 \examples{
 est <- runif(100)
 optimal_resample(estimates = est, optimal_method = "youden", samples = 200)
+
+# require a positive predictive value of at least .8
+optimal_resample(
+  estimates = dcm_probs$att1$estimate,
+  optimal_method = "youden",
+  samples = 200,
+  comp_thresholds = 0.5,
+  constraints = constrain(ppv >= .8)
+)
 }
 \seealso{
 Other threshold approximation methods:

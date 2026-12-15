@@ -4,7 +4,7 @@
 \alias{calc_youden}
 \title{Youden's J statistic}
 \usage{
-calc_youden(estimates, truth)
+calc_youden(estimates, truth, constraints = NULL)
 }
 \arguments{
 \item{estimates}{A vector of classification probabilities. Values should
@@ -12,9 +12,16 @@ represent the probability of \code{1} in the \code{truth} argument.}
 
 \item{truth}{An integer vector of \code{0} and \code{1} representing the true
 classifications.}
+
+\item{constraints}{Optional. Performance constraints created with
+\code{\link[=constrain]{constrain()}}. If provided, only thresholds that satisfy every constraint
+are considered, and the optimal threshold is chosen from among them. If
+\code{NULL} (the default), all thresholds are considered.}
 }
 \value{
 A numeric scalar representing the optimal probability threshold.
+If \code{constraints} are provided and no threshold satisfies them, \code{NA} is
+returned.
 }
 \description{
 Calculate the optimal probability classification threshold using Youden's J
@@ -44,6 +51,13 @@ calc_youden(
 calc_youden(
   estimates = dcm_probs$att3$estimate,
   truth = dcm_probs$att3$truth
+)
+
+# only consider thresholds with a positive predictive value of at least .95
+calc_youden(
+  estimates = dcm_probs$att1$estimate,
+  truth = dcm_probs$att1$truth,
+  constraints = constrain(ppv >= .95)
 )
 
 }

@@ -478,3 +478,94 @@ test_that("CDM gdm method works", {
   )
   expect_snapshot(error = TRUE, find_threshold(gdm_poly))
 })
+
+test_that("constraints are passed to the approximation method", {
+  probs <- data.frame(
+    att1 = dcm_probs$att1$estimate,
+    att2 = dcm_probs$att2$estimate
+  )
+  cons <- constrain(fpr < .1, mcc >= .5)
+
+  withr::local_seed(1213)
+  ft <- find_threshold(probs, samples = 50, constraints = cons)
+  expect_equal(
+    colnames(ft),
+    c(
+      "attribute",
+      "threshold",
+      "sensitivity",
+      "specificity",
+      "j_index",
+      "distance",
+      "fall_out",
+      "mcc",
+      "constraints_met"
+    )
+  )
+  expect_equal(attr(ft, "feasible"), c(att1 = 1, att2 = 1))
+
+  withr::local_seed(1213)
+  att1 <- optimal_resample(
+    probs$att1,
+    optimal_method = "youden",
+    samples = 50,
+    constraints = cons
+  )
+  expect_equal(ft$threshold[1], att1$threshold)
+
+  # numeric method
+  withr::local_seed(1213)
+  ft_num <- find_threshold(probs$att1, samples = 50, constraints = cons)
+  expect_equal(ft_num$threshold, att1$threshold)
+  expect_equal(attr(ft_num, "feasible"), 1)
+})
+
+test_that("infeasibility warnings are combined across attributes", {
+  probs <- data.frame(
+    att1 = dcm_probs$att1$estimate,
+    att2 = dcm_probs$att2$estimate,
+    att3 = dcm_probs$att3$estimate
+  )
+
+  withr::local_seed(1213)
+  warnings <- list()
+  ft <- withCallingHandlers(
+    find_threshold(
+      probs,
+      samples = 30,
+      constraints = constrain(ppv >= 1, sensitivity >= .4)
+    ),
+    warning = \(w) {
+      warnings[[length(warnings) + 1]] <<- w
+      invokeRestart("muffleWarning")
+    }
+  )
+
+  expect_length(warnings, 1)
+  expect_s3_class(warnings[[1]], "thresholdr_warning_infeasible")
+  feasible <- attr(ft, "feasible")
+  expect_named(feasible, c("att1", "att2", "att3"))
+  infeasible_atts <- names(feasible)[feasible < 1]
+  expect_true(length(infeasible_atts) > 0)
+  for (att in infeasible_atts) {
+    expect_match(conditionMessage(warnings[[1]]), att)
+  }
+})
+
+test_that("infeasibility errors identify the attribute", {
+  probs <- matrix(
+    c(dcm_probs$att1$estimate, dcm_probs$att2$estimate),
+    ncol = 2,
+    dimnames = list(NULL, c("addition", "subtraction"))
+  )
+
+  withr::local_seed(1213)
+  expect_snapshot(
+    error = TRUE,
+    find_threshold(
+      probs,
+      samples = 5,
+      constraints = constrain(ppv >= 1, sensitivity >= .99)
+    )
+  )
+})

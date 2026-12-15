@@ -63,35 +63,60 @@ cdm_attribute_probs <- function(x, call = rlang::caller_env()) {
 #'   containing the probabilities of proficiency for each respondent. Columns
 #'   must be named with the attribute names.
 #' @inheritParams find_threshold
+#' @param call The call stack for error messages.
 #'
 #' @return A [tibble][tibble::tibble-package] with one row per threshold per
 #'   attribute. See `combine_attribute_thresholds()` for details on the returned
-#'   attributes.
+#'   attributes. Convergence and infeasibility warnings are consolidated across
+#'   attributes, and an infeasibility error identifies the attribute.
 #' @noRd
 find_attribute_thresholds <- function(
   probs,
   ...,
   approx_method,
-  optimal_method
+  optimal_method,
+  call = rlang::call2("find_threshold")
 ) {
-  method_func <- get_approx_function(approx_method)
+  # validate the method, then call it by name for informative error messages
+  get_approx_function(approx_method)
+  method_name <- paste0("optimal_", approx_method)
+  att_names <- colnames(probs)
 
-  # convergence warnings are consolidated across attributes below
+  # convergence and infeasibility warnings are consolidated across attributes
   results <- withCallingHandlers(
-    apply(
-      probs,
-      MARGIN = 2,
-      FUN = method_func,
-      optimal_method = optimal_method,
-      ...,
-      simplify = FALSE
+    lapply(
+      rlang::set_names(att_names),
+      \(att) {
+        att_probs <- if (is.data.frame(probs)) probs[[att]] else probs[, att]
+        rlang::try_fetch(
+          rlang::exec(
+            method_name,
+            att_probs,
+            optimal_method = optimal_method,
+            ...
+          ),
+          thresholdr_error_infeasible = \(cnd) {
+            cli::cli_abort(
+              "Can't find a threshold for attribute {.val {att}}.",
+              parent = cnd,
+              class = "thresholdr_error_infeasible",
+              call = call
+            )
+          }
+        )
+      }
     ),
-    thresholdr_warning_convergence = \(cnd) invokeRestart("muffleWarning")
+    thresholdr_warning_convergence = \(cnd) invokeRestart("muffleWarning"),
+    thresholdr_warning_infeasible = \(cnd) invokeRestart("muffleWarning")
   ) |>
     combine_attribute_thresholds()
 
   if (isFALSE(attr(results, "converged"))) {
     warn_attribute_convergence(attr(results, "diagnostics"))
+  }
+  feasible <- attr(results, "feasible")
+  if (!is.null(feasible) && any(feasible < 1)) {
+    warn_attribute_infeasible(feasible)
   }
 
   results
@@ -111,9 +136,18 @@ find_attribute_thresholds <- function(
 #'     all attributes have converged.
 #'   * `"diagnostics"`: A [tibble][tibble::tibble-package] with the diagnostics
 #'     for each attribute, with an additional `attribute` column.
+#'
+#'   If the `results` include a `"feasible"` attribute (i.e., constraints were
+#'   specified), the returned object has a `"feasible"` attribute: A named
+#'   numeric vector with the proportion of feasible draws for each attribute.
 #' @noRd
 combine_attribute_thresholds <- function(results) {
   combined <- purrr::list_rbind(results, names_to = "attribute")
+
+  feasible <- purrr::map(results, \(x) attr(x, "feasible"))
+  if (!all(purrr::map_lgl(feasible, is.null))) {
+    attr(combined, "feasible") <- unlist(feasible)
+  }
 
   diagnostics <- purrr::map(results, \(x) attr(x, "diagnostics"))
   if (all(purrr::map_lgl(diagnostics, is.null))) {
@@ -225,4 +259,45 @@ check_attribute_probs <- function(x, call = rlang::caller_env()) {
   }
 
   x
+}
+
+
+#' Warn about attributes with infeasible draws
+#'
+#' @param feasible A named numeric vector with the proportion of feasible draws
+#'   for each attribute, as returned in the `"feasible"` attribute of
+#'   `combine_attribute_thresholds()`.
+#'
+#' @return Called for its side effect of issuing a single warning, created by
+#'   [cli::cli_warn()], that lists the percentage of infeasible draws for each
+#'   attribute with at least one infeasible draw.
+#' @noRd
+warn_attribute_infeasible <- function(feasible) {
+  infeasible <- feasible[feasible < 1]
+
+  details <- purrr::map2_chr(
+    names(infeasible),
+    infeasible,
+    \(att, prop) {
+      pct <- sprintf("%.1f%%", 100 * (1 - prop))
+      paste0(cli::format_inline("{.val {att}}"), ": ", pct, " of draws")
+    }
+  )
+  # escape braces so cli does not re-interpolate the formatted details
+  details <- gsub("([{}])", "\\1\\1", details)
+
+  cli::cli_warn(
+    c(
+      paste(
+        "No threshold satisfied the constraints in some draws for",
+        "{length(details)} attribute{?s}:"
+      ),
+      rlang::set_names(details, rep("*", length(details))),
+      i = paste(
+        "These draws were excluded when averaging the optimal threshold.",
+        "See {.code attr(x, \"feasible\")}."
+      )
+    ),
+    class = "thresholdr_warning_infeasible"
+  )
 }

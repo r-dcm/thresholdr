@@ -14,7 +14,8 @@ optimal_iterate(
   iter_burnin = 100,
   iter_retain = 250,
   comp_thresholds = NULL,
-  metrics = NULL
+  metrics = NULL,
+  constraints = NULL
 )
 }
 \arguments{
@@ -51,6 +52,11 @@ towards hard class predictions (e.g., \code{\link[yardstick:sensitivity]{yardsti
 \code{\link[yardstick:accuracy]{yardstick::accuracy()}}, \code{\link[yardstick:recall]{yardstick::recall()}}) and not class
 probabilities. A set of default metrics is used when \code{NULL} (see
 \code{\link[probably:threshold_perf]{probably::threshold_perf()}} for details).}
+
+\item{constraints}{Optional. Performance constraints created with
+\code{\link[=constrain]{constrain()}} that the optimal threshold must satisfy (e.g.,
+\code{constrain(ppv >= .8)}). If \code{NULL} (the default), the optimal threshold is
+not constrained. See details below.}
 }
 \value{
 A \link[tibble:tibble-package]{tibble} with 1 row per threshold. The
@@ -63,7 +69,12 @@ containing the distribution of class probability metrics across all
 retained iterations.
 \item A set of \link[posterior:rvar]{rvar} objects for each of the specified
 performance metrics, containing the distributions across all retained
-iterations (i.e., 1 column per specified metric).
+iterations (i.e., 1 column per specified metric). If \code{constraints} were
+specified, any constrained metrics not included in \code{metrics} are added
+after the specified metrics.
+\item \code{constraints_met}: An \link[posterior:rvar]{rvar} containing whether
+every constraint was met (\code{1}) or not (\code{0}) for each retained
+iteration. Only included if \code{constraints} were specified.
 }
 
 The returned object also has two attributes:
@@ -75,6 +86,10 @@ monitored statistic (\code{parameter}) and the \eqn{\hat{R}} (\code{rhat}), bulk
 effective sample size (\code{ess_bulk}), tail effective sample size
 (\code{ess_tail}), and whether the statistic converged (\code{converged}).
 }
+
+If \code{constraints} were specified, the returned object also has a
+\code{"feasible"} attribute: The proportion of retained iterations in which at
+least one threshold satisfied the constraints.
 }
 \description{
 Use iteration to estimate an optimal probability threshold when true
@@ -135,6 +150,29 @@ thresholds (i.e., the optimal threshold and any specified in
 \code{comp_thresholds}) and the distribution of the performance metrics across all
 retained iterations for each of the thresholds. To change the metrics that
 are provided by default, specify new \code{metrics}.
+\subsection{Constraints}{
+
+When \code{constraints} are specified, they are applied separately at each
+iteration. That is, for each set of generated "true" values, only thresholds
+that satisfy every constraint are considered, and the optimal threshold is
+chosen from among them using the specified \code{optimal_method}. If no threshold
+satisfies the constraints at an iteration, the threshold from the previous
+iteration (or the initial threshold) is carried forward so that the chain
+can continue. Retained iterations without a feasible threshold are excluded
+when averaging the optimal threshold, and a warning is issued. An error is
+returned if no threshold satisfies the constraints in any retained
+iteration. Convergence diagnostics are calculated on the threshold values
+that were used at each iteration, including any that were carried forward.
+
+Because the final threshold is an average across iterations, it is not
+guaranteed to satisfy the constraints at every iteration. Therefore, the
+returned object includes a \code{constraints_met} column, which contains the
+distribution of whether every constraint was met (\code{1}) or not (\code{0}) across
+all retained iterations. The mean of \code{constraints_met} is the proportion of
+iterations in which the threshold satisfies the constraints. Each
+constrained metric is also added to the performance metrics, if it is not
+already included in \code{metrics}.
+}
 }
 \examples{
 est <- runif(100)
@@ -145,6 +183,16 @@ optimal_iterate(
   chains = 2,
   iter_burnin = 50,
   iter_retain = 50
+)
+
+# require a false positive rate below .1
+optimal_iterate(
+  estimates = dcm_probs$att1$estimate,
+  optimal_method = "youden",
+  chains = 2,
+  iter_burnin = 50,
+  iter_retain = 50,
+  constraints = constrain(fpr < .1)
 )
 
 }

@@ -61,6 +61,27 @@ optimal_resample(
 #> 2     0.5    0.86 ± 0.021  0.94 ± 0.011  0.79 ± 0.026  0.025 ± 0.0067
 ```
 
+We can also require the threshold to meet performance constraints, such
+as a positive predictive value of at least .9. Only thresholds that
+satisfy every constraint are considered when finding the optimal
+threshold:
+
+``` r
+set.seed(1213)
+optimal_resample(
+  estimates = dcm_probs$att1$estimate,
+  optimal_method = "youden",
+  comp_thresholds = 0.5,
+  constraints = constrain(ppv >= .9)
+)
+#> # A tibble: 2 × 7
+#>   threshold   sensitivity   specificity       j_index        distance
+#>       <dbl>    <rvar[1d]>    <rvar[1d]>    <rvar[1d]>      <rvar[1d]>
+#> 1     0.592  0.83 ± 0.022  0.95 ± 0.010  0.78 ± 0.026  0.033 ± 0.0080
+#> 2     0.5    0.86 ± 0.021  0.94 ± 0.011  0.79 ± 0.026  0.025 ± 0.0067
+#> # ℹ 2 more variables: ppv <rvar[1d]>, constraints_met <rvar[1d]>
+```
+
 To estimate thresholds for every attribute in a model fitted with
 `{measr}`, `{GDINA}`, or `{CDM}`, use `find_threshold()`. For a complete
 walk-through, see the `vignette("thresholdr")` article.

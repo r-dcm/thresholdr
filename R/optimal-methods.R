@@ -4,6 +4,10 @@
 #' statistic.
 #'
 #' @inheritParams create_roc
+#' @param constraints Optional. Performance constraints created with
+#'   [constrain()]. If provided, only thresholds that satisfy every constraint
+#'   are considered, and the optimal threshold is chosen from among them. If
+#'   `NULL` (the default), all thresholds are considered.
 #'
 #' @details
 #' Youden's J statistic (Youden, 1950) is defined as `sensitivity` +
@@ -16,6 +20,8 @@
 #' \deqn{\text{max}(sensitivity + specificity - 1)}
 #'
 #' @return A numeric scalar representing the optimal probability threshold.
+#'   If `constraints` are provided and no threshold satisfies them, `NA` is
+#'   returned.
 #' @export
 #' @family optimal threshold methods
 #' @concept J
@@ -36,19 +42,27 @@
 #'   truth = dcm_probs$att3$truth
 #' )
 #'
+#' # only consider thresholds with a positive predictive value of at least .95
+#' calc_youden(
+#'   estimates = dcm_probs$att1$estimate,
+#'   truth = dcm_probs$att1$truth,
+#'   constraints = constrain(ppv >= .95)
+#' )
+#'
 #' @references Youden, W. J. (1950). Index for rating diagnostic tests.
 #'   *Cancer, 3*(1), 32-35.
 #'   \doi{10.1002/1097-0142(1950)3:1<32::AID-CNCR2820030106>3.0.CO;2-3}
-calc_youden <- function(estimates, truth) {
+calc_youden <- function(estimates, truth, constraints = NULL) {
   # input checks -----
   check_double(estimates, min = 0, max = 1)
   check_integer(truth, min = 0, max = 1, exp_length = length(estimates))
+  check_constraints(constraints)
 
   # calculate threshold -----
   roc <- roc_table(estimates = estimates, truth = truth)
 
   youden <- roc$sensitivity + roc$specificity - 1
-  roc$.threshold[which.max(youden)]
+  select_threshold(roc, youden, direction = "max", constraints = constraints)
 }
 
 
@@ -57,7 +71,7 @@ calc_youden <- function(estimates, truth) {
 #' Calculate the optimal probability classification threshold using the point
 #' closest to the top-left corner of the ROC plot.
 #'
-#' @inheritParams create_roc
+#' @inheritParams calc_youden
 #'
 #' @details
 #' The top-left corner of an ROC plot represents perfect sensitivity and
@@ -69,6 +83,8 @@ calc_youden <- function(estimates, truth) {
 #' \deqn{\text{min}((1 - sensitivity)^2 + (1 - specificity)^2)}
 #'
 #' @return A numeric scalar representing the optimal probability threshold.
+#'   If `constraints` are provided and no threshold satisfies them, `NA` is
+#'   returned.
 #' @export
 #' @family optimal threshold methods
 #'
@@ -91,16 +107,17 @@ calc_youden <- function(estimates, truth) {
 #' @references Perkins, N. J., and Schisterman, E. F. (2006). The inconsistency
 #'   of "optimal" cut-points using two ROC based criteria. *American Journal of
 #'   Epidemiology, 163*(7), 670-675. \doi{10.1093/aje/kwj063}
-calc_topleft <- function(estimates, truth) {
+calc_topleft <- function(estimates, truth, constraints = NULL) {
   # input checks -----
   check_double(estimates, min = 0, max = 1)
   check_integer(truth, min = 0, max = 1, exp_length = length(estimates))
+  check_constraints(constraints)
 
   # calculate threshold -----
   roc <- roc_table(estimates = estimates, truth = truth)
 
   topleft <- ((1 - roc$sensitivity)^2) + ((1 - roc$specificity)^2)
-  roc$.threshold[which.min(topleft)]
+  select_threshold(roc, topleft, direction = "min", constraints = constraints)
 }
 
 
@@ -109,7 +126,7 @@ calc_topleft <- function(estimates, truth) {
 #' Calculate the optimal probability classification threshold using the
 #' concordance probability method (CZ).
 #'
-#' @inheritParams create_roc
+#' @inheritParams calc_youden
 #'
 #' @details
 #' The concordance probability method (Liu, 2012) is defined as the product of
@@ -123,6 +140,8 @@ calc_topleft <- function(estimates, truth) {
 #' \deqn{\text{max}(sensitivity * specificity)}
 #'
 #' @return A numeric scalar representing the optimal probability threshold.
+#'   If `constraints` are provided and no threshold satisfies them, `NA` is
+#'   returned.
 #' @export
 #' @family optimal threshold methods
 #'
@@ -145,16 +164,17 @@ calc_topleft <- function(estimates, truth) {
 #' @references Liu, X. (2012). Classification accuracy and cut point selection.
 #'   *Statistics in Medicine, 31*(23), 2676-2686.
 #'   \doi{10.1002/sim.4509}
-calc_cz <- function(estimates, truth) {
+calc_cz <- function(estimates, truth, constraints = NULL) {
   # input checks -----
   check_double(estimates, min = 0, max = 1)
   check_integer(truth, min = 0, max = 1, exp_length = length(estimates))
+  check_constraints(constraints)
 
   # calculate threshold -----
   roc <- roc_table(estimates = estimates, truth = truth)
 
   cz <- roc$sensitivity * roc$specificity
-  roc$.threshold[which.max(cz)]
+  select_threshold(roc, cz, direction = "max", constraints = constraints)
 }
 
 
@@ -163,7 +183,7 @@ calc_cz <- function(estimates, truth) {
 #' Calculate the optimal probability classification threshold using the
 #' index of union method (IU).
 #'
-#' @inheritParams create_roc
+#' @inheritParams calc_youden
 #'
 #' @details
 #' The index of union method (Unal, 2017) defines the optimal cut point as
@@ -175,6 +195,8 @@ calc_cz <- function(estimates, truth) {
 #' \deqn{\text{min}(|sensitivity - AUC| + |specificity - AUC|)}
 #'
 #' @return A numeric scalar representing the optimal probability threshold.
+#'   If `constraints` are provided and no threshold satisfies them, `NA` is
+#'   returned.
 #' @export
 #' @family optimal threshold methods
 #'
@@ -197,17 +219,18 @@ calc_cz <- function(estimates, truth) {
 #' @references Unal, I. (2017). Defining an optimal cut-point value in ROC
 #'   analysis: An alternative approach. *Computational and Mathematical Methods
 #'   in Medicine*, Article 3762651. \doi{10.1155/2017/3762651}
-calc_iu <- function(estimates, truth) {
+calc_iu <- function(estimates, truth, constraints = NULL) {
   # input checks -----
   check_double(estimates, min = 0, max = 1)
   check_integer(truth, min = 0, max = 1, exp_length = length(estimates))
+  check_constraints(constraints)
 
   # calculate threshold -----
   roc <- roc_table(estimates = estimates, truth = truth)
   auc <- roc_table_auc(roc)
 
   iu <- abs(roc$sensitivity - auc) + abs(roc$specificity - auc)
-  roc$.threshold[which.min(iu)]
+  select_threshold(roc, iu, direction = "min", constraints = constraints)
 }
 
 
@@ -216,7 +239,7 @@ calc_iu <- function(estimates, truth) {
 #' Calculate the optimal probability classification threshold using the
 #' G-Mean method.
 #'
-#' @inheritParams create_roc
+#' @inheritParams calc_youden
 #'
 #' @details
 #' The G-mean method (Kubat & Matwin, 1997) is defined as the square root of the
@@ -228,6 +251,8 @@ calc_iu <- function(estimates, truth) {
 #' \deqn{\text{max}\sqrt{(sensitivity * specificity)}}
 #'
 #' @return A numeric scalar representing the optimal probability threshold.
+#'   If `constraints` are provided and no threshold satisfies them, `NA` is
+#'   returned.
 #' @export
 #' @family optimal threshold methods
 #'
@@ -250,16 +275,17 @@ calc_iu <- function(estimates, truth) {
 #' @references Kubat, M. & Matwin, S. (1997, July 8-12). *Addressing the curse
 #' of imbalanced training sets: One-sided selection* \[Paper presentation\].
 #' International Conference on Machine Learning, Nashville, TN.
-calc_gmean <- function(estimates, truth) {
+calc_gmean <- function(estimates, truth, constraints = NULL) {
   # input checks -----
   check_double(estimates, min = 0, max = 1)
   check_integer(truth, min = 0, max = 1, exp_length = length(estimates))
+  check_constraints(constraints)
 
   # calculate threshold -----
   roc <- roc_table(estimates = estimates, truth = truth)
 
   g <- sqrt(roc$sensitivity * roc$specificity)
-  roc$.threshold[which.max(g)]
+  select_threshold(roc, g, direction = "max", constraints = constraints)
 }
 
 #' Minimum p-value method
@@ -267,7 +293,7 @@ calc_gmean <- function(estimates, truth) {
 #' Calculate the optimal probability classification threshold using the
 #' minimum p-value method.
 #'
-#' @inheritParams create_roc
+#' @inheritParams calc_youden
 #'
 #' @details
 #' The minimum p-value method (Miller & Siegmund, 1982; Rota & Antolini, 2014)
@@ -283,6 +309,8 @@ calc_gmean <- function(estimates, truth) {
 #' maximum Chi-square statistic or, conversely, the minimum p-value.
 #'
 #' @return A numeric scalar representing the optimal probability threshold.
+#'   If `constraints` are provided and no threshold satisfies them, `NA` is
+#'   returned.
 #' @export
 #' @family optimal threshold methods
 #'
@@ -307,10 +335,11 @@ calc_gmean <- function(estimates, truth) {
 #' @references Rota, M., & Antolini, L. (2014). Finding the optimal cut-point
 #'   for Gaussian and Gamma distributed biomarkers. *Computational Statistics
 #'   and Data Analysis, 69*, 1-14. \doi{10.1016/j.csda.2013.07.015}
-calc_minp <- function(estimates, truth) {
+calc_minp <- function(estimates, truth, constraints = NULL) {
   # input checks -----
   check_double(estimates, min = 0, max = 1)
   check_integer(truth, min = 0, max = 1, exp_length = length(estimates))
+  check_constraints(constraints)
 
   # calculate threshold -----
   roc <- roc_table(estimates = estimates, truth = truth)
@@ -322,5 +351,38 @@ calc_minp <- function(estimates, truth) {
   chisq <- ((tpf - fpf)^2) /
     (pct_pos * (1 - pct_pos) * ((1 / roc$n_pos) + (1 / roc$n_neg)))
 
-  roc$.threshold[which.max(chisq)]
+  select_threshold(roc, chisq, direction = "max", constraints = constraints)
+}
+
+
+#' Select the optimal threshold from a receiver operating characteristic curve
+#'
+#' @param roc A list returned by `roc_table()`.
+#' @param criterion A numeric vector with one value per threshold in
+#'   `roc$.threshold`.
+#' @param direction Whether the optimal threshold maximizes (`"max"`) or
+#'   minimizes (`"min"`) the `criterion`.
+#' @param constraints Optional. A `thresholdr_constraints` object. If
+#'   provided, only thresholds that satisfy the constraints are considered.
+#'
+#' @return A numeric scalar. If no threshold satisfies the `constraints`,
+#'   `NA_real_` is returned.
+#' @noRd
+select_threshold <- function(
+  roc,
+  criterion,
+  direction = c("max", "min"),
+  constraints = NULL
+) {
+  direction <- rlang::arg_match(direction)
+  which_best <- if (direction == "max") which.max else which.min
+
+  if (!is.null(constraints)) {
+    criterion[!roc_feasible(roc, constraints)] <- NA
+    if (all(is.na(criterion))) {
+      return(NA_real_)
+    }
+  }
+
+  roc$.threshold[which_best(criterion)]
 }

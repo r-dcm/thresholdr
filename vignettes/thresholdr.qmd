@@ -382,6 +382,50 @@ optimal_resample(
 )
 ```
 
+## Constraining the threshold
+
+Sometimes the best threshold by a statistical criterion isn't acceptable in practice.
+For example, falsely classifying a student as proficient might be costly, so we may only want thresholds that keep the false positive rate below .05.
+We can express these requirements with `constrain()` and pass them to `find_threshold()` (or directly to `optimal_resample()`, `optimal_iterate()`, or any of the `calc_*()` functions).
+Each constraint compares a metric to a value, using any of the class metrics from [yardstick](https://yardstick.tidymodels.org/reference/index.html#class-metrics) (e.g., `ppv`, `npv`, `mcc`) or a common alias such as `fpr` for the false positive rate (`fall_out` in yardstick).
+
+```{r}
+#| label: constrain
+
+set.seed(1213)
+
+dtmr_constrained <- find_threshold(
+  dtmr_lcdm,
+  comp_thresholds = 0.5,
+  constraints = constrain(fpr < .05)
+)
+dtmr_constrained
+```
+
+When the truth is unknown, constraints are applied separately to each generated set of "true" values.
+Only thresholds that satisfy every constraint for that set are considered, and the optimal threshold is chosen from among them.
+The constrained thresholds are then averaged as before.
+Compared to the unconstrained estimates above, every threshold moves up, trading some sensitivity for a lower false positive rate.
+The largest shift is for appropriateness, which had the highest false positive rate at its unconstrained threshold.
+
+The result has two additional columns.
+The constrained metric (`fall_out`) is added to the performance metrics, and `constraints_met` records whether every constraint was met for each generated set of "true" values.
+Because the final threshold is an average, it isn't guaranteed to satisfy the constraints for every set, so the expected value of `constraints_met` is a useful summary: it is the proportion of generated sets in which the threshold meets the constraints.
+
+```{r}
+#| label: constrain-summary
+
+dtmr_constrained |>
+  mutate(
+    fpr = E(fall_out),
+    prob_met = E(constraints_met)
+  ) |>
+  select(attribute, threshold, fpr, prob_met)
+```
+
+If no threshold satisfies the constraints for some of the generated sets, those sets are excluded from the average, a warning is issued, and the proportion of sets with a feasible threshold is stored in `attr(x, "feasible")`.
+See `?constrain` for all of the supported metrics.
+
 ## Supported models
 
 In addition to models estimated with measr, `find_threshold()` works with models estimated by several other R packages for DCMs:

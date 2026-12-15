@@ -18,6 +18,10 @@ reference:
   contents:
   - starts_with("calc_")
 
+- title: Constraints
+  contents:
+  - constrain
+
 - title: Miscellaneous helpers
   contents:
   - generate_truth

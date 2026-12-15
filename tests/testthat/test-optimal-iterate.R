@@ -275,3 +275,118 @@ test_that("undefined rhat is handled", {
   expect_true(diag$converged)
   expect_true(attr(it_constant, "converged"))
 })
+
+# muffle convergence warnings from the short chains used in these tests
+quiet_convergence <- function(expr) {
+  withCallingHandlers(
+    expr,
+    thresholdr_warning_convergence = \(cnd) invokeRestart("muffleWarning")
+  )
+}
+
+test_that("constraints work", {
+  withr::local_seed(1213)
+  it <- quiet_convergence(optimal_iterate(
+    estimates = dcm_probs$att1$estimate,
+    optimal_method = "youden",
+    chains = 2,
+    iter_burnin = 20,
+    iter_retain = 30,
+    comp_thresholds = 0.5,
+    constraints = constrain(fpr < .1)
+  ))
+
+  expect_equal(
+    colnames(it),
+    c(
+      "threshold",
+      "sensitivity",
+      "specificity",
+      "j_index",
+      "distance",
+      "fall_out",
+      "constraints_met"
+    )
+  )
+  expect_s3_class(it$constraints_met, "rvar")
+  expect_equal(posterior::nchains(it$constraints_met), 2L)
+  expect_equal(posterior::ndraws(it$constraints_met), 60L)
+  expect_equal(attr(it, "feasible"), 1)
+  expect_false(is.null(attr(it, "diagnostics")))
+})
+
+test_that("constraints don't change unconstrained iteration results", {
+  withr::local_seed(1213)
+  it_default <- quiet_convergence(optimal_iterate(
+    estimates = dcm_probs$att1$estimate,
+    optimal_method = "youden",
+    chains = 2,
+    iter_burnin = 10,
+    iter_retain = 10
+  ))
+  withr::local_seed(1213)
+  it_null <- quiet_convergence(optimal_iterate(
+    estimates = dcm_probs$att1$estimate,
+    optimal_method = "youden",
+    chains = 2,
+    iter_burnin = 10,
+    iter_retain = 10,
+    constraints = NULL
+  ))
+  expect_identical(it_null, it_default)
+  expect_null(attr(it_null, "feasible"))
+})
+
+test_that("infeasible iterations carry the threshold forward", {
+  calls <- 0
+  # feasible on odd calls only
+  fake_optimal <- function(estimates, truth, constraints = NULL) {
+    calls <<- calls + 1
+    if (calls %% 2 == 1) 0.3 + calls / 1000 else NA_real_
+  }
+  chain <- iterate_chain(
+    estimates = dcm_probs$att1$estimate,
+    init = 0.5,
+    chain_id = 1,
+    optimal_function = fake_optimal,
+    weight_function = generate_distance_wt_truth,
+    iter_burnin = 0,
+    iter_retain = 6,
+    constraints = constrain(ppv >= .8)
+  )
+
+  expect_equal(chain$feasible, rep(c(TRUE, FALSE), 3))
+  expect_equal(chain$threshold, c(.301, .301, .303, .303, .305, .305))
+})
+
+test_that("infeasible iterations are excluded with a warning", {
+  withr::local_seed(1213)
+  expect_warning(
+    it <- quiet_convergence(optimal_iterate(
+      estimates = dcm_probs$att1$estimate,
+      optimal_method = "youden",
+      chains = 2,
+      iter_burnin = 10,
+      iter_retain = 20,
+      constraints = constrain(ppv >= 1, sensitivity >= .4)
+    )),
+    class = "thresholdr_warning_infeasible"
+  )
+  expect_gt(attr(it, "feasible"), 0)
+  expect_lt(attr(it, "feasible"), 1)
+})
+
+test_that("an error is returned when no iteration is feasible", {
+  withr::local_seed(1213)
+  expect_snapshot(
+    error = TRUE,
+    optimal_iterate(
+      estimates = dcm_probs$att1$estimate,
+      optimal_method = "youden",
+      chains = 2,
+      iter_burnin = 5,
+      iter_retain = 5,
+      constraints = constrain(ppv >= 1, sensitivity >= .99)
+    )
+  )
+})
