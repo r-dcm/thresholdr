@@ -152,3 +152,49 @@
       x `constraints` is a string.
       i For example, `constraints = constrain(ppv >= .8)`.
 
+# the constraints class validates its properties
+
+    Code
+      thresholdr_constraints()
+    Condition
+      Error in `thresholdr_constraints()`:
+      ! <thresholdr::thresholdr_constraints> object is invalid:
+      - must contain at least one constraint
+
+---
+
+    Code
+      thresholdr_constraints(metric = c("ppv", "npv"), operator = ">=", value = c(0.8,
+        0.8))
+    Condition
+      Error in `thresholdr_constraints()`:
+      ! <thresholdr::thresholdr_constraints> object is invalid:
+      - @metric, @operator, and @value must be the same length
+
+---
+
+    Code
+      thresholdr_constraints(metric = "auc", operator = ">=", value = 0.8)
+    Condition
+      Error in `thresholdr_constraints()`:
+      ! <thresholdr::thresholdr_constraints> object is invalid:
+      - @metric contains unknown metrics: auc
+
+---
+
+    Code
+      thresholdr_constraints(metric = "ppv", operator = "==", value = 0.8)
+    Condition
+      Error in `thresholdr_constraints()`:
+      ! <thresholdr::thresholdr_constraints> object is invalid:
+      - @operator contains unknown operators: ==
+
+---
+
+    Code
+      thresholdr_constraints(metric = "ppv", operator = ">=", value = NA_real_)
+    Condition
+      Error in `thresholdr_constraints()`:
+      ! <thresholdr::thresholdr_constraints> object is invalid:
+      - @value must not contain missing values
+

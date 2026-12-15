@@ -197,3 +197,30 @@ test_that("every yardstick class metric is supported", {
     constraint_metric_choices() %in% getNamespaceExports("yardstick")
   ))
 })
+
+test_that("the constraints class validates its properties", {
+  expect_snapshot(error = TRUE, thresholdr_constraints())
+  expect_snapshot(
+    error = TRUE,
+    thresholdr_constraints(
+      metric = c("ppv", "npv"),
+      operator = ">=",
+      value = c(.8, .8)
+    )
+  )
+  expect_snapshot(
+    error = TRUE,
+    thresholdr_constraints(metric = "auc", operator = ">=", value = .8)
+  )
+  expect_snapshot(
+    error = TRUE,
+    thresholdr_constraints(metric = "ppv", operator = "==", value = .8)
+  )
+  expect_snapshot(
+    error = TRUE,
+    thresholdr_constraints(metric = "ppv", operator = ">=", value = NA_real_)
+  )
+
+  cons <- thresholdr_constraints(metric = "ppv", operator = ">=", value = .8)
+  expect_equal(format(cons), "ppv >= 0.8")
+})
